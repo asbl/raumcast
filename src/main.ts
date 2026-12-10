@@ -8,7 +8,7 @@ import { dataDirectory, PreferenceStore } from '../engine/storage.js';
 import { findBrowser, browserGraphicsArgs } from '../engine/browser.js';
 import { ChromiumCastTransport } from '../engine/cast-support.js';
 import { DemoTransport } from '../engine/demo.js';
-import { loadRoomMap, resolveConfigPath } from '../engine/room-map.js';
+import { loadRoomMap, resolveConfigPath, packageRoot } from '../engine/room-map.js';
 import { sameLocalFile } from './local-ui.js';
 import { ViewSettingsStore } from './view-settings.js';
 import { UpdateChecker, releasesUrl } from './updates.js';
@@ -16,7 +16,8 @@ import { AppInstance } from './instance.js';
 import { NetworkMonitor } from '../engine/network.js';
 
 const demo = process.argv.includes('--demo');
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+// Programmordner per package.json aufwärts finden: dev (src/main.ts) und Paket (dist/src/main.js).
+const root = packageRoot(dirname(fileURLToPath(import.meta.url)));
 let browser: Browser | undefined;
 let controller: CastController | undefined;
 let activePage: Page | undefined;
