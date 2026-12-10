@@ -32,7 +32,11 @@ function argValue(args: readonly string[], name: string): string | undefined {
 }
 
 function send(message: Record<string, unknown>): void {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
+  try {
+    process.stdout.write(`${JSON.stringify(message)}\n`);
+  } catch {
+    // stdout geschlossen (Einbetter ist weg): Ereignisse dürfen den Prozess nicht abstürzen lassen.
+  }
 }
 
 async function main(): Promise<void> {

@@ -6,7 +6,9 @@
 # Datei `config/raeume.yaml` im Programmordner verwendet.
 #
 # Die Muster sind JavaScript-RegExp (new RegExp(muster, 'i')); benannte Gruppen
-# heißen hier `code`, `bereich` und `nummer`.
+# heißen hier `code`, `bereich` und `nummer`. Verschachtelte Quantoren (z. B.
+# `(a+)+`) werden abgelehnt, weil solche Muster hängen bleiben können; die
+# Namenlänge ist begrenzt.
 version: 1
 
 empfaenger:

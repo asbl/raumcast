@@ -84,6 +84,37 @@ test('ungültige Zuordnungsdateien werden mit klarer Meldung abgelehnt', async t
   await assert.rejects(loadRoomMap(join(dir, 'fehlt.yaml')), /nicht lesbar/);
 });
 
+test('ReDoS-Schutz: verschachtelte Quantoren werden abgelehnt, lange Namen begrenzt', async t => {
+  const dir = await tempDir(t);
+  const file = join(dir, 'boesartig.yaml');
+  await writeFile(file, [
+    'version: 1',
+    'empfaenger:',
+    "  name_muster: '^SCHULE-(?<code>.+)$'",
+    "  namens_praefix_entfernen: '^Zimmer\\s+'",
+    'code:',
+    "  muster: '^(?<bereich>(a+)+$)(?<nummer>x)$'",
+    'bereiche:',
+    "  '': H",
+    'anzeige:',
+    "  label: 'Zimmer {bereich}{nummer}'",
+    '',
+  ].join('\n'));
+  await assert.rejects(loadRoomMap(file), /verschachtelte Quantoren/);
+  // Selbst mit harmlosem Muster hängt ein überlanger Name nicht: Länge ist begrenzt.
+  const map = await loadRoomMap(defaultConfigPath());
+  const start = Date.now();
+  map.parts('a'.repeat(100_000));
+  assert.ok(Date.now() - start < 1000);
+  // Die Standardkonfiguration selbst enthält keine verschachtelte Quantoren.
+  const { hasNestedQuantifier } = await import('../engine/room-map.js');
+  assert.equal(hasNestedQuantifier('^CWS(?<code>.+?)(?:P?CWB)$'), false);
+  assert.equal(hasNestedQuantifier('^(?<bereich>[A-Za-z]*)\\s*[- ]?(?<nummer>\\d+[A-Za-z]?)$'), false);
+  assert.equal(hasNestedQuantifier('^(?<bereich>(a+)+$)(?<nummer>x)$'), true);
+  assert.equal(hasNestedQuantifier('(?:P?CWB)+'), true);   // (a?)+-Klasse
+  assert.equal(hasNestedQuantifier('^(?:AB)+$'), false);     // keine innere Quantor
+});
+
 test('Validierung prüft benannte Gruppen', () => {
   assert.throws(() => validateRoomMapConfig({
     version: 1,

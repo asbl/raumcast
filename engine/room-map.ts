@@ -25,6 +25,45 @@ function compile(pattern: string, flags: string, source: string, what: string): 
   }
 }
 
+// Empfängernamen aus der Discovery sind kurz; längere Eingaben werden vor dem Match abgeschnitten.
+const MAX_NAME_LENGTH = 128;
+
+/** Heuristik gegen katastrophales Backtracking: Gruppe mit innenliegendem Quantor, die selbst quantifiziert wird. */
+export function hasNestedQuantifier(pattern: string): boolean {
+  const stack: boolean[] = []; // pro offener Gruppe: gab es innen einen Quantor?
+  let inClass = false;
+  const quantifier = (ch: string | undefined) => ch !== undefined && (ch === '+' || ch === '*' || ch === '?' || ch === '{');
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '\\') { i++; continue; }
+    if (inClass) { if (ch === ']') inClass = false; continue; }
+    if (ch === '[') { inClass = true; continue; }
+    if (ch === '(') {
+      // Gruppenkopf (?: (?= (?! (?<= (?<! (?<name>) überspringen: das '?' ist hier kein Quantor.
+      let j = i + 1;
+      if (pattern[j] === '?') {
+        j++;
+        if (pattern[j] === '<') {
+          if (pattern[j + 1] === '=' || pattern[j + 1] === '!') j += 2;          // Lookbehind
+          else { while (j < pattern.length && pattern[j] !== '>') j++; j++; }   // benannte Gruppe
+        } else j++;                                                            // (?: (?= (?!
+      }
+      i = j - 1;
+      stack.push(false);
+      continue;
+    }
+    if (ch === ')') {
+      const inner = stack.pop();
+      if (inner === undefined) continue;
+      if (inner && quantifier(pattern[i + 1])) return true;
+      if (stack.length) stack[stack.length - 1] = true;
+      continue;
+    }
+    if (quantifier(ch) && stack.length) stack[stack.length - 1] = true;
+  }
+  return false;
+}
+
 export function validateRoomMapConfig(value: unknown, source: string): RoomMapConfig {
   const fail = (message: string): never => { throw new Error(`Raumkonfiguration ${source}: ${message}`); };
   const record = (item: unknown, what: string): Record<string, unknown> => {
@@ -46,14 +85,17 @@ export function validateRoomMapConfig(value: unknown, source: string): RoomMapCo
   if (ekeys.size) fail(`Unbekannte Schlüssel in empfaenger: ${[...ekeys].join(', ')}.`);
   const nameMuster = text(empfaenger.name_muster, 'empfaenger.name_muster');
   const strip = text(empfaenger.namens_praefix_entfernen, 'empfaenger.namens_praefix_entfernen');
-  const nameRe = compile(nameMuster, 'i', source, 'empfaenger.name_muster');
-  if (!nameRe.source.includes('(?<code>')) fail('empfaenger.name_muster braucht die benannte Gruppe (?<code>…).');
-  compile(strip, 'i', source, 'empfaenger.namens_praefix_entfernen');
   const code = record(data.code, 'code');
   const ckeys = new Set(Object.keys(code));
   for (const known of ['muster']) ckeys.delete(known);
   if (ckeys.size) fail(`Unbekannte Schlüssel in code: ${[...ckeys].join(', ')}.`);
   const codeMuster = text(code.muster, 'code.muster');
+  for (const [pattern, what] of [[nameMuster, 'empfaenger.name_muster'], [strip, 'empfaenger.namens_praefix_entfernen'], [codeMuster, 'code.muster']] as const) {
+    if (hasNestedQuantifier(pattern)) fail(`${what} enthält verschachtelte Quantoren (z. B. (a+)+) – nicht erlaubt, weil das Muster hängen bleiben kann.`);
+  }
+  const nameRe = compile(nameMuster, 'i', source, 'empfaenger.name_muster');
+  if (!nameRe.source.includes('(?<code>')) fail('empfaenger.name_muster braucht die benannte Gruppe (?<code>…).');
+  compile(strip, 'i', source, 'empfaenger.namens_praefix_entfernen');
   const codeRe = compile(codeMuster, 'i', source, 'code.muster');
   for (const group of ['bereich', 'nummer']) {
     if (!codeRe.source.includes(`(?<${group}>`)) fail(`code.muster braucht die benannte Gruppe (?<${group}>…).`);
@@ -78,7 +120,7 @@ export class RoomMap {
     this.codeRe = compile(config.code.muster, 'i', source, 'code.muster');
   }
   parts(name: string): RoomParts | null {
-    const trimmed = name.trim();
+    const trimmed = name.trim().slice(0, MAX_NAME_LENGTH);
     const code = this.nameRe.exec(trimmed)?.groups?.code ?? trimmed.replace(this.stripRe, '');
     const match = this.codeRe.exec(code);
     if (!match?.groups) return null;
