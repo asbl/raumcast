@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { PreferenceStore } from './storage.js';
+import type { RoomMap } from './room-map.js';
 
 export type Sink = { id: string; name: string; session?: string };
 export interface CastTransport {
@@ -11,21 +12,6 @@ export interface CastTransport {
   assertDesktopMirroringSupported?(sink: Sink): Promise<void>;
   send(method: string, params?: Record<string, unknown>): Promise<unknown>;
   on(event: string, listener: (payload: any) => void): unknown;
-}
-function roomParts(name: string) {
-  const code = /^CWS(.+?)(?:P?CWB)$/i.exec(name.trim())?.[1] ?? name.trim().replace(/^Raum\s+/i, '');
-  const match = /^([a-z]*)\s*[- ]?(\d+[a-z]?)$/i.exec(code);
-  if (!match) return null;
-  const prefix = match[1].toUpperCase();
-  const areas: Record<string, string> = { '': 'A', R: 'A', D: 'D', RD: 'D', RE: 'E', RA: 'A', RG: 'G' };
-  return { prefix: areas[prefix] ?? prefix, number: match[2].toUpperCase() };
-}
-export function roomLabel(name: string): string {
-  const parts = roomParts(name);
-  return parts ? `Raum ${parts.prefix}${parts.number}` : name;
-}
-export function roomPrefix(name: string): string {
-  return roomParts(name)?.prefix ?? '';
 }
 
 export class CastController extends EventEmitter {
@@ -41,7 +27,7 @@ export class CastController extends EventEmitter {
   private observedActive = false;
   private operation = 0;
   private disposed = false;
-  constructor(readonly transport: CastTransport, readonly store: PreferenceStore) {
+  constructor(readonly transport: CastTransport, readonly store: PreferenceStore, readonly rooms: RoomMap) {
     super();
     transport.on('Cast.sinksUpdated', ({ sinks }: { sinks: Sink[] }) => {
       if (this.disposed) return;
@@ -93,9 +79,10 @@ export class CastController extends EventEmitter {
     const rooms = [...names].map(name => {
       const matches = this.sinks.filter(s => s.name === name);
       const pref = this.store.value[name];
+      const parts = this.rooms.parts(name);
       return {
-        name, label: pref?.alias || roomLabel(name), code: roomParts(name) ? roomLabel(name).replace(/^Raum /, '') : '',
-        prefix: roomPrefix(name), favorite: pref?.favorite || false,
+        name, label: pref?.alias || this.rooms.label(name), code: parts ? `${parts.bereich}${parts.nummer}` : '',
+        prefix: parts?.bereich ?? '', favorite: pref?.favorite || false,
         lastUsed: pref?.lastUsed || 0, available: matches.length > 0,
         ambiguous: matches.length > 1, session: matches[0]?.session || '',
       };

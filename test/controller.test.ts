@@ -4,8 +4,10 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { CastController, roomLabel, roomPrefix, type Sink } from '../src/controller.js';
-import { PreferenceStore } from '../src/storage.js';
+import { CastController, type Sink } from '../engine/controller.js';
+import { roomLabel, roomPrefix } from '../engine/room-map.js';
+import { map } from './map.js';
+import { PreferenceStore } from '../engine/storage.js';
 
 class FakeTransport extends EventEmitter {
   commands: { method: string; params?: Record<string, unknown> }[] = [];
@@ -24,41 +26,41 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const store = new PreferenceStore(join(dir, 'rooms.json'));
   await store.load();
   const transport = new FakeTransport();
-  const controller = new CastController(transport, store);
+  const controller = new CastController(transport, store, map);
   t.after(async () => { controller.dispose(); await store.flush(); await rm(dir, { recursive:true, force:true }); });
   return { store, transport, controller };
 }
 const room = { id:'208', name:'CWSR208PCWB' };
 test('Bereiche werden aus dem Originalnamen erkannt, einschließlich führender Nullen', () => {
   for (const [name, expected] of [['CWSG01PCWB','G'], ['CWSE01PCWB','E'], ['CWSD32PCWB','D'], ['G01','G'], ['Raum e02','E'], ['Raum 208','A'], ['208','A'], ['CWS208PCWB','A'], ['Beamer Aula','']]) {
-    assert.equal(roomPrefix(name), expected);
+    assert.equal(roomPrefix(name, map), expected);
   }
 });
 test('D und RD bleiben D, RE wird E, RA wird A und RG wird G', () => {
   for (const [prefix, area] of [['D','D'], ['RD','D'], ['RE','E'], ['E','E'], ['RA','A'], ['A','A'], ['RG','G'], ['G','G'], ['R','A']]) {
     for (const name of [`CWS${prefix}01PCWB`, `${prefix}01`, `Raum ${prefix.toLowerCase()}02`]) {
-      assert.equal(roomPrefix(name), area, name);
+      assert.equal(roomPrefix(name, map), area, name);
     }
   }
 });
 test('Schulnamen werden lesbar, andere Namen bleiben erhalten', () => {
-  assert.equal(roomLabel(room.name), 'Raum A208');
-  assert.equal(roomLabel('208'), 'Raum A208');
-  assert.equal(roomLabel('CWSD32PCWB'), 'Raum D32');
-  assert.equal(roomLabel('CWSRD01PCWB'), 'Raum D01');
-  assert.equal(roomLabel('CWSRE01PCWB'), 'Raum E01');
-  assert.equal(roomLabel('CWSRA01PCWB'), 'Raum A01');
-  assert.equal(roomLabel('CWSRG01PCWB'), 'Raum G01');
-  assert.equal(roomLabel('Beamer Aula'), 'Beamer Aula');
+  assert.equal(roomLabel(room.name, map), 'Raum A208');
+  assert.equal(roomLabel('208', map), 'Raum A208');
+  assert.equal(roomLabel('CWSD32PCWB', map), 'Raum D32');
+  assert.equal(roomLabel('CWSRD01PCWB', map), 'Raum D01');
+  assert.equal(roomLabel('CWSRE01PCWB', map), 'Raum E01');
+  assert.equal(roomLabel('CWSRA01PCWB', map), 'Raum A01');
+  assert.equal(roomLabel('CWSRG01PCWB', map), 'Raum G01');
+  assert.equal(roomLabel('Beamer Aula', map), 'Beamer Aula');
 });
 test('CWS-Empfänger mit CWB und PCWB werden demselben Bereich zugeordnet', async t => {
   for (const suffix of ['CWB', 'PCWB']) {
-    assert.equal(roomLabel(`CWSD12${suffix}`), 'Raum D12');
-    assert.equal(roomPrefix(`CWSD12${suffix}`), 'D');
-    assert.equal(roomLabel(`CWSRD12${suffix}`), 'Raum D12');
-    assert.equal(roomPrefix(`CWSRD12${suffix}`), 'D');
-    assert.equal(roomLabel(`CWSRG01${suffix}`), 'Raum G01');
-    assert.equal(roomLabel(`CWSR208${suffix}`), 'Raum A208');
+    assert.equal(roomLabel(`CWSD12${suffix}`, map), 'Raum D12');
+    assert.equal(roomPrefix(`CWSD12${suffix}`, map), 'D');
+    assert.equal(roomLabel(`CWSRD12${suffix}`, map), 'Raum D12');
+    assert.equal(roomPrefix(`CWSRD12${suffix}`, map), 'D');
+    assert.equal(roomLabel(`CWSRG01${suffix}`, map), 'Raum G01');
+    assert.equal(roomLabel(`CWSR208${suffix}`, map), 'Raum A208');
   }
   const { controller:c, transport:p } = await fixture(t);
   p.discover([{ id:'d12', name:'CWSD12CWB' }]);
@@ -121,7 +123,7 @@ test('Favoriten, Alias und nicht verfügbare Räume bleiben nach Neustart erhalt
   p.discover([room]);
   await c.preference(room.name, { favorite:true, alias:'Physik' });
   const reopened = new PreferenceStore(store.filename); await reopened.load();
-  const next = new CastController(new FakeTransport(), reopened);
+  const next = new CastController(new FakeTransport(), reopened, map);
   assert.deepEqual(next.snapshot().rooms[0], { name:room.name, label:'Physik', code:'A208', prefix:'A', favorite:true, lastUsed:0, available:false, ambiguous:false, session:'' });
 });
 test('beschädigte Einstellungen werden nicht stillschweigend überschrieben', async t => {

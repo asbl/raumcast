@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { CastController } from '../src/controller.js';
-import { PreferenceStore } from '../src/storage.js';
+import { CastController } from '../engine/controller.js';
+import { map } from '../test/map.js';
+import { PreferenceStore } from '../engine/storage.js';
 const dir = await mkdtemp(join(tmpdir(), 'raumcast-audit-'));
 const a = { id:'a', name:'CWSR205PCWB' };
 const b = { id:'b', name:'CWSR208PCWB' };
@@ -24,7 +25,7 @@ async function setup(index: number) {
   const store = new PreferenceStore(join(dir, `${index}.json`));
   stores.push(store);
   const t = new Transport();
-  const c = new CastController(t, store); controllers.push(c);
+  const c = new CastController(t, store, map); controllers.push(c);
   t.sinks([a,b]);
   return { t,c };
 }

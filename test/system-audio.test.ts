@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { audioClientAllowed } from '../src/system-audio.js';
+import { audioClientAllowed } from '../engine/system-audio.js';
 
 test('direkter Audiostream erlaubt nur Loopback, den eigenen Rechner und den ausgewählten Receiver', () => {
   const receiver = { host:'192.168.178.55', localAddress:'192.168.178.46' };

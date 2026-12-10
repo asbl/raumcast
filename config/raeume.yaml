@@ -1,0 +1,38 @@
+# Raumcast-Konfiguration: Zuordnung der Cast-Empfänger zu Räumen und Gebäuden (Bereichen).
+#
+# Diese Datei ist die individuelle Zuordnung einer Schule. Für eine andere Schule
+# genügt es, eine eigene Datei zu pflegen und Raumcast mit `--config <datei>` oder
+# der Umgebungsvariable RAUMCAST_CONFIG darauf zu verweisen. Ohne Angabe wird die
+# Datei `config/raeume.yaml` im Programmordner verwendet.
+#
+# Die Muster sind JavaScript-RegExp (new RegExp(muster, 'i')); benannte Gruppen
+# heißen hier `code`, `bereich` und `nummer`. Verschachtelte Quantoren (z. B.
+# `(a+)+`) werden abgelehnt, weil solche Muster hängen bleiben können; die
+# Namenlänge ist begrenzt.
+version: 1
+
+empfaenger:
+  # Technischer Empfängername (mDNS) -> Raumcode, z. B. "CWSR208PCWB" -> "R208".
+  # Trifft das Muster nicht zu, wird `namens_praefix_entfernen` am Anfang entfernt.
+  name_muster: '^CWS(?<code>.+?)(?:P?CWB)$'
+  namens_praefix_entfernen: '^Raum\s+'
+
+code:
+  # Raumcode -> Bereich (Buchstaben) und Nummer, z. B. "RD01" -> Bereich "RD", Nummer "01".
+  # Bereich und Nummer werden zur Anzeige in Großbuchstaben umgewandelt.
+  muster: '^(?<bereich>[A-Za-z]*)\s*[- ]?(?<nummer>\d+[A-Za-z]?)$'
+
+bereiche:
+  # Präfix im Code -> angezeigter Bereich (Gebäude). Der leere Schlüssel '' ist der
+  # Bereich für reine Raumnummern. Unbekannte Präfixe bleiben unverändert.
+  '': A
+  R: A
+  D: D
+  RD: D
+  RE: E
+  RA: A
+  RG: G
+
+anzeige:
+  # Anzeigename eines Raums; {bereich} und {nummer} werden ersetzt.
+  label: 'Raum {bereich}{nummer}'

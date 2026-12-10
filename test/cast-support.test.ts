@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { supportsDesktop, supportsMode, preferredMode, validateRouterState, ChromiumCastTransport } from '../src/cast-support.js';
+import { supportsDesktop, supportsMode, preferredMode, validateRouterState, ChromiumCastTransport } from '../engine/cast-support.js';
 import { EventEmitter } from 'node:events';
 import type { Browser, CDPSession } from 'puppeteer-core';
 

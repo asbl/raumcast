@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile, readFile, mkdir, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PreferenceStore } from '../src/storage.js';
+import { PreferenceStore } from '../engine/storage.js';
 import { ViewSettingsStore } from '../src/view-settings.js';
 
 test('Ungültige Raumdaten werden vollständig gesichert und nicht teilweise importiert', async t => {

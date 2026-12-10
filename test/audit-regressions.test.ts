@@ -4,10 +4,11 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm, writeFile, readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CastController } from '../src/controller.js';
-import { ChromiumCastTransport } from '../src/cast-support.js';
-import { PreferenceStore } from '../src/storage.js';
-import { ReceiverVolumeControl } from '../src/receiver-volume.js';
+import { CastController } from '../engine/controller.js';
+import { map } from './map.js';
+import { ChromiumCastTransport } from '../engine/cast-support.js';
+import { PreferenceStore } from '../engine/storage.js';
+import { ReceiverVolumeControl } from '../engine/receiver-volume.js';
 
 class Cdp extends EventEmitter {
   sent:string[]=[];
@@ -19,7 +20,7 @@ async function fixture(t:{after(fn:()=>Promise<void>):void}) {
   const cdp=new Cdp(),transport=new ChromiumCastTransport({} as any,cdp as any);
   transport.assertSystemAudioSupported=async()=>{};
   const store=new PreferenceStore(join(temp,'rooms.json'));
-  const c=new CastController(transport,store);
+  const c=new CastController(transport,store,map);
   t.after(async()=>{c.dispose();await store.flush();await rm(temp,{recursive:true,force:true});});
   return {temp,cdp,transport,store,c};
 }

@@ -22,7 +22,7 @@ await mkdir(output, { recursive:true });
 await rm(common, { recursive:true, force:true });
 await mkdir(common, { recursive:true });
 for (const file of ['package.json', 'package-lock.json', 'README.md', 'AUDIT.md', 'AUDIT-IMPLEMENTATION-2026-10-30.md', 'AUDIT-FIXES-2026-10-30.md']) await cp(file, join(common, file));
-for (const dir of ['dist', 'ui', 'assets']) await cp(dir, join(common, dir), { recursive:true });
+for (const dir of ['dist', 'ui', 'assets', 'config']) await cp(dir, join(common, dir), { recursive:true });
 await mkdir(join(common, 'docs'), { recursive:true });
 await cp('docs/screenshot.png', join(common, 'docs', 'screenshot.png'));
 await mkdir(join(common, 'scripts'), { recursive:true });
@@ -64,7 +64,7 @@ for (const { target, destination } of source) {
   await cp(join(nodeRoot, windows ? 'node.exe' : 'bin/node'), join(app, 'runtime', windows ? 'node.exe' : 'node'));
   await cp(join(nodeRoot, 'LICENSE'), join(app, 'runtime', 'NODE-LICENSE.txt'));
   if (windows) {
-    await writeFile(join(app, 'Raumcast.cmd'), '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0runtime\\node.exe" "%~dp0dist\\main.js" %*\r\nif errorlevel 1 pause\r\n');
+    await writeFile(join(app, 'Raumcast.cmd'), '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0runtime\\node.exe" "%~dp0dist\\src\\main.js" %*\r\nif errorlevel 1 pause\r\n');
     execFileSync('makensis', ['-V2', `-DAPP_DIR=${app}`, 'scripts/windows-launcher.nsi'], { stdio:'inherit' });
     const installer = 'raumcast-windows-x64-setup.exe';
     execFileSync('makensis', ['-V2', `-DAPP_DIR=${app}`, `-DOUTPUT_FILE=${join(output, installer)}`, `-DVERSION=${pkg.version}`, 'scripts/windows-installer.nsi'], { stdio:'inherit' });
@@ -72,7 +72,7 @@ for (const { target, destination } of source) {
   } else {
     await chmod(join(app, 'runtime', 'node'), 0o755);
     const startName = target.startsWith('darwin-') ? 'Raumcast.command' : 'Raumcast.sh';
-    await writeFile(join(app, startName), '#!/bin/sh\nRAUMCAST_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1\ncd "$RAUMCAST_ROOT" || exit 1\nexec "$RAUMCAST_ROOT/runtime/node" "$RAUMCAST_ROOT/dist/main.js" "$@"\n', { mode:0o755 });
+    await writeFile(join(app, startName), '#!/bin/sh\nRAUMCAST_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1\ncd "$RAUMCAST_ROOT" || exit 1\nexec "$RAUMCAST_ROOT/runtime/node" "$RAUMCAST_ROOT/dist/src/main.js" "$@"\n', { mode:0o755 });
     if (target.startsWith('linux-')) await writeFile(join(app, 'Installieren.sh'), '#!/bin/sh\nRAUMCAST_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1\nexec "$RAUMCAST_ROOT/runtime/node" "$RAUMCAST_ROOT/scripts/install-portable.mjs"\n', { mode:0o755 });
   }
   const name = `raumcast-${target === 'win-x64' ? 'windows-x64' : target.replace('darwin-', 'macos-')}.${windows ? 'zip' : 'tar.gz'}`;

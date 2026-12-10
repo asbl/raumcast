@@ -99,7 +99,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#session')?.getAttribute('data-phase') === 'active', { polling:100 });
   assert.equal(app.controller.phase, 'active');
   assert.equal(app.controller.owned, 'CWSR208PCWB');
-  const activeTransport = app.controller.transport as unknown as import('../src/demo.js').DemoTransport;
+  const activeTransport = app.controller.transport as unknown as import('../engine/demo.js').DemoTransport;
   activeTransport.emit('Cast.sinksUpdated', { sinks: [] });
   await page.waitForFunction(() => document.querySelector('#session')?.getAttribute('data-phase') === 'uncertain', { polling:100 });
   assert.equal(await page.$eval('#stop', el => !(el as HTMLButtonElement).hidden && !(el as HTMLButtonElement).disabled), true);
@@ -144,7 +144,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.room').length === 2, { polling:100 });
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.$eval('.room.focused .connect', el => (el as HTMLElement).dataset.name), 'CWSR208PCWB');
-  const transport = app.controller.transport as unknown as import('../src/demo.js').DemoTransport;
+  const transport = app.controller.transport as unknown as import('../engine/demo.js').DemoTransport;
   transport.sinks.push({ id:'206', name:'CWSR206PCWB' });
   transport.emit('Cast.sinksUpdated', { sinks: structuredClone(transport.sinks) });
   await page.waitForFunction(() => document.querySelectorAll('.room').length === 3, { polling:100 });
