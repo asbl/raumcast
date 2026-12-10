@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesReceiver, volumePatch } from '../src/receiver-volume.js';
+import { matchesReceiver, volumePatch } from '../engine/receiver-volume.js';
 
 test('Lautstärkeregelung akzeptiert gültige Werte und lehnt ungültige Änderungen ab', () => {
   assert.deepEqual(volumePatch({ level:0, muted:true }), { level:0, muted:true });

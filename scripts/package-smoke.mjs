@@ -24,16 +24,17 @@ try {
   const runtime = join(installedApp, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node');
   execFileSync(runtime, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
-    const { roomLabel, roomPrefix } = await import('./dist/controller.js');
-    assert.equal(roomLabel('CWSRE01PCWB'), 'Raum E01');
-    assert.equal(roomPrefix('CWSR208PCWB'), 'A');
-    const { launch } = await import('./dist/main.js');
+    const { loadRoomMap, defaultConfigPath, roomLabel, roomPrefix } = await import('./dist/engine/room-map.js');
+    const map = await loadRoomMap(defaultConfigPath());
+    assert.equal(roomLabel('CWSRE01PCWB', map), 'Raum E01');
+    assert.equal(roomPrefix('CWSR208PCWB', map), 'A');
+    const { launch } = await import('./dist/src/main.js');
     assert.equal(typeof launch, 'function');
     console.log('Paket und Laufzeit funktionieren: ' + process.platform + '/' + process.arch);
   `], { cwd:installedApp, stdio:'inherit' });
   if (process.argv.includes('--browser')) {
     execFileSync(installer ? join(installedApp, 'Raumcast.exe') : runtime,
-      [...(installer ? [] : [join(installedApp, 'dist', 'main.js')]), '--demo', '--smoke'], {
+      [...(installer ? [] : [join(installedApp, 'dist', 'src', 'main.js')]), '--demo', '--smoke'], {
       cwd:installedApp, stdio:'inherit', env:{ ...process.env, RAUMCAST_DATA_DIR:join(temp, 'profile') }, timeout:90_000,
     });
     const image = PNG.sync.read(await readFile(join(installedApp, 'artifacts', 'demo.png')));

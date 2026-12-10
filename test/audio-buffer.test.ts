@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prefillAudio } from '../src/audio-buffer.js';
+import { prefillAudio } from '../engine/audio-buffer.js';
 
 test('Audio-Vorlauf hält den Streamanfang zurück und gibt Header und Folgedaten vollständig in Reihenfolge aus', async () => {
   const stream = prefillAudio(8); const output: Buffer[] = [];

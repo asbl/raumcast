@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import puppeteer, { type Browser } from 'puppeteer-core';
-import { checkSystemAudio, serveSystemAudio } from '../src/system-audio.js';
-import { findBrowser } from '../src/browser.js';
+import { checkSystemAudio, serveSystemAudio } from '../engine/system-audio.js';
+import { findBrowser } from '../engine/browser.js';
 
 const errors: string[] = [];
 const stream = await serveSystemAudio(await checkSystemAudio(), message => errors.push(message), {host:'127.0.0.1',localAddress:'127.0.0.1'});

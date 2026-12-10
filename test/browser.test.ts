@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserGraphicsArgs } from '../src/browser.js';
+import { browserGraphicsArgs } from '../engine/browser.js';
 
 test('Windows uses software rendering by default, with an explicit GPU diagnostic override', () => {
   assert.deepEqual(browserGraphicsArgs('win32', []), ['--disable-gpu']);

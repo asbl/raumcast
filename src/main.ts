@@ -3,16 +3,17 @@ import { mkdir } from 'node:fs/promises';
 import { appendFileSync, statSync, renameSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CastController } from './controller.js';
-import { dataDirectory, PreferenceStore } from './storage.js';
-import { findBrowser, browserGraphicsArgs } from './browser.js';
-import { ChromiumCastTransport } from './cast-support.js';
-import { DemoTransport } from './demo.js';
+import { CastController } from '../engine/controller.js';
+import { dataDirectory, PreferenceStore } from '../engine/storage.js';
+import { findBrowser, browserGraphicsArgs } from '../engine/browser.js';
+import { ChromiumCastTransport } from '../engine/cast-support.js';
+import { DemoTransport } from '../engine/demo.js';
+import { loadRoomMap, resolveConfigPath } from '../engine/room-map.js';
 import { sameLocalFile } from './local-ui.js';
 import { ViewSettingsStore } from './view-settings.js';
 import { UpdateChecker, releasesUrl } from './updates.js';
 import { AppInstance } from './instance.js';
-import { NetworkMonitor } from './network.js';
+import { NetworkMonitor } from '../engine/network.js';
 
 const demo = process.argv.includes('--demo');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -67,6 +68,14 @@ async function launchApplication() {
     log('Vorhandene Instanz aktiviert; zweiter Start beendet.');
     throw new AlreadyRunningError('Raumcast läuft bereits. Das vorhandene Fenster wurde aktiviert oder wird nach dem Start angezeigt.');
   }
+  const configPath = resolveConfigPath(process.argv, process.env);
+  let rooms;
+  try { rooms = await loadRoomMap(configPath); }
+  catch (error) {
+    log(`Raumkonfiguration: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
+  log(`Raumkonfiguration: ${configPath}`);
   const store = new PreferenceStore(join(data, 'rooms.json'));
   await store.load();
   viewSettings = new ViewSettingsStore(join(data, 'view-settings.json'));
@@ -122,7 +131,7 @@ async function launchApplication() {
   });
   page.on('requestfailed', request => log(`Oberfläche konnte Datei nicht laden: ${request.url()}; ${request.failure()?.errorText}`));
   const cdp = await page.createCDPSession();
-  controller = new CastController(demo ? new DemoTransport() : new ChromiumCastTransport(browser, cdp, log), store);
+  controller = new CastController(demo ? new DemoTransport() : new ChromiumCastTransport(browser, cdp, log), store, rooms);
   const cast = controller;
   page.on('error', error => { log(`Oberfläche abgestürzt: ${error.message}`); void shutdown(); });
   page.on('pageerror', error => log(`Oberflächenfehler: ${String(error)}`));

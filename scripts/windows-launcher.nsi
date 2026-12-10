@@ -11,7 +11,7 @@ Section
   SetOutPath "$EXEDIR"
   ${GetParameters} $0
   ; nsExec runs Node without a console and waits for the application to finish.
-  nsExec::ExecToStack '"$EXEDIR\runtime\node.exe" "$EXEDIR\dist\main.js" $0'
+  nsExec::ExecToStack '"$EXEDIR\runtime\node.exe" "$EXEDIR\dist\src\main.js" $0'
   Pop $1
   Pop $2
   StrCmp $1 "0" success

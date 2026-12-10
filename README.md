@@ -2,7 +2,7 @@
 
 Raumcast ist für Nutzerinnen und Nutzer der **CWS Usingen** gedacht. Das Tool vereinfacht die Bildschirmübertragung an die AirServer in den Unterrichtsräumen: Raum suchen, Enter drücken und den Bildschirm im Systemdialog auswählen.
 
-Raumsuche, Anzeigenamen und Bereichsfilter sind an die Geräte- und Raumbezeichnungen der CWS Usingen angepasst. Aus technischen Empfängernamen wie `CWSR208PCWB` wird beispielsweise „Raum A208“. Räume lassen sich nach A, D, E oder G filtern und als Favoriten speichern. Die Zuordnungen D/RD → D, RE → E, RA → A und RG → G sowie reine Raumnummern → A entsprechen dieser Anpassung. Für andere Schulen oder andere Namensschemata muss die Raumerkennung gegebenenfalls geändert werden.
+Raumsuche, Anzeigenamen und Bereichsfilter sind an die Geräte- und Raumbezeichnungen der CWS Usingen angepasst. Aus technischen Empfängernamen wie `CWSR208PCWB` wird beispielsweise „Raum A208“. Räume lassen sich nach A, D, E oder G filtern und als Favoriten speichern. Die Zuordnungen D/RD → D, RE → E, RA → A und RG → G sowie reine Raumnummern → A stehen in der Zuordnungsdatei `config/raeume.yaml` (siehe „Räume und Gebäude konfigurieren“). Für andere Schulen oder andere Namensschemata genügt eine eigene YAML-Datei.
 
 Die Anwendung ist ein lokaler Prototyp für Linux, Windows und macOS. Sie steuert eine eigene Chrome-/Chromium-Instanz und überträgt im Bildschirmmodus den gesamten ausgewählten Bildschirm. Unter Linux wird bei reinen Audioempfängern automatisch der Computerton übertragen. Der gewohnte Systemdialog zur Bildschirmauswahl bleibt erhalten.
 
@@ -91,7 +91,7 @@ npm start -- --smoke
 
 Die Demo simuliert sieben Empfänger und überträgt nichts. Sie ist sichtbar als DEMO markiert und speichert Daten getrennt vom echten Betrieb.
 
-Die Unit-Tests prüfen unter anderem Start/Stopp, Raumwechsel, Abbrüche, belegte und mehrdeutige Empfänger sowie gespeicherte Einstellungen. Der UI-Test startet echtes Chromium mit simuliertem Cast-Transport und prüft Suche, Favorit, Alias, Enter, Start/Stopp und Neuladen. Er speichert `artifacts/demo.png`. `--smoke` prüft Browserstart und die echte Cast-Schnittstelle ohne eine Übertragung zu starten, speichert `artifacts/live.png` und beendet die Anwendung wieder. Es ist kein vollständiger Netzwerkerkennungstest.
+Die Unit-Tests prüfen unter anderem Start/Stopp, Raumwechsel, Abbrüche, belegte und mehrdeutige Empfänger, gespeicherte Einstellungen, die YAML-Raumzuordnung (Standard und eigene Datei einer anderen Schule) sowie die einbettbare Bridge (`engine/bridge.ts`) im Demo-Modus über ihr JSON-Protokoll. Der UI-Test startet echtes Chromium mit simuliertem Cast-Transport und prüft Suche, Favorit, Alias, Enter, Start/Stopp und Neuladen. Er speichert `artifacts/demo.png`. `--smoke` prüft Browserstart und die echte Cast-Schnittstelle ohne eine Übertragung zu starten, speichert `artifacts/live.png` und beendet die Anwendung wieder. Es ist kein vollständiger Netzwerkerkennungstest.
 
 ## Erster Test im Schulnetz
 
@@ -109,6 +109,36 @@ Die Cast-Protokollaufrufe können während eines offenen Dialogs auf dessen Antw
 Ist ein bereits verwendeter Empfänger inzwischen namensgleich mit einem anderen oder durch eine andere Empfänger-ID ersetzt, wird kein Stop an dieses unklare Ziel gesendet. In diesem Fall beendet das Schließen von Raumcast dessen eigene Browserinstanz. Die bekannten Fehler aus dem Audit sind behoben; Details und Regressionstests stehen in `AUDIT.md`.
 
 ## Konfiguration und Plattformen
+
+### Räume und Gebäude konfigurieren
+
+Die individuelle Zuordnung von Cast-Empfängern zu Räumen und Gebäuden (Bereichen) liegt in einer YAML-Datei, standardmäßig `config/raeume.yaml` im Programmordner. Diese Datei beschreibt für die CWS Usingen, wie aus einem technischen Empfängernamen (`CWSR208PCWB`) der Anzeigename („Raum A208“) und der Bereichsfilter (A, D, E, G) werden:
+
+```yaml
+version: 1
+empfaenger:
+  name_muster: '^CWS(?<code>.+?)(?:P?CWB)$'   # Empfängername -> Raumcode
+  namens_praefix_entfernen: '^Raum\s+'          # Fallback ohne Treffer
+code:
+  muster: '^(?<bereich>[A-Za-z]*)\s*[- ]?(?<nummer>\d+[A-Za-z]?)$'
+bereiche:                                       # Präfix -> Gebäude; '' = reine Nummer
+  '': A
+  R: A
+  RD: D
+  # ...
+anzeige:
+  label: 'Raum {bereich}{nummer}'
+```
+
+Eine andere Schule legt eine eigene Datei an (z. B. `config/meine-schule.yaml`) und verweist beim Start darauf:
+
+```sh
+npm start -- --config config/meine-schule.yaml     # oder RAUMCAST_CONFIG=config/meine-schule.yaml
+```
+
+Die Muster sind JavaScript-RegExp (mit `i`-Flag) mit den benannten Gruppen `code`, `bereich` und `nummer`. Ungültige Dateien werden mit einer konkreten Fehlermeldung abgelehnt. Pakete enthalten die Datei unter `config/`.
+
+### Plattformen
 
 Die Plattformlogik erkennt Chromium/Chrome unter Linux, Chrome unter Windows und Chrome/Chromium unter macOS. Ein anderer Installationspfad lässt sich über `RAUMCAST_BROWSER` angeben:
 
@@ -140,7 +170,18 @@ Die Filter stehen separat in `view-settings.json`; bestehende `rooms.json`-Datei
 
 ## Architektur und Grenzen
 
-`src/main.ts` startet den Browser über Puppeteer und verbindet die lokale Oberfläche mit `src/controller.ts`. Der Controller verarbeitet Cast-Ereignisse und kontrolliert Verbindungszustände. `src/storage.ts` speichert Raumnamen, Favoriten und letzte Nutzung atomar. `ui/` enthält die Oberfläche ohne Framework.
+Die Engine liegt UI-unabhängig in `engine/`: `engine/controller.ts` verarbeitet Cast-Ereignisse und kontrolliert Verbindungszustände, `engine/room-map.ts` liest die Raum-/Gebäudezuordnung aus der YAML-Datei, `engine/storage.ts` speichert Raumnamen, Favoriten und letzte Nutzung atomar, `engine/cast-support.ts` kapselt die Chromium-CDP-Steuerung. `engine/index.ts` bündelt die Exporte für Einbettungen.
+
+Die Desktop-Anwendung ist eine dünne Shell darüber: `src/main.ts` startet den Browser über Puppeteer und verbindet die lokale Oberfläche (`ui/`, ohne Framework) mit der Engine. `src/instance.ts`, `src/updates.ts` und `src/view-settings.ts` gehören ebenfalls zur Shell.
+
+Die Engine lässt sich ohne Oberfläche als Dienst betreiben (`engine/bridge.ts`): eine JSON-Zeile je Anfrage auf stdin, Antworten und Ereignisse auf stdout — gedacht für Plugins wie das Materialwerkstatt-Plugin `raumcast`:
+
+```sh
+node dist/engine/bridge.js --config config/raeume.yaml --data-dir /tmp/raumcast-engine   # oder: npm run bridge -- --demo
+# {"id":1,"method":"snapshot"}  ->  {"id":1,"ok":true,"result":{…}}  plus {"event":"state","data":{…}}
+```
+
+Methoden: `ping`, `config`, `initialize`, `snapshot`, `start {name, mode?}`, `stop`, `refresh`, `recover`, `preference {name, favorite?, alias?}`, `dispose`. Im Demo-Modus (`--demo`) läuft die Engine ohne Browser mit festen Demo-Empfängern.
 
 Die Steuerung verwendet eine Prozess-Pipe, keinen offenen Debugging-Port. Die Oberfläche wird direkt aus lokalen Dateien geladen. Im Audiomodus läuft zusätzlich ein temporärer HTTP-Endpunkt mit zufälligem URL-Pfad. Er liefert den Musikstream direkt an den ausgewählten Receiver. Der Zugriff ist auf dessen IP-Adresse und den eigenen Rechner beschränkt. Die Bedienseite wird über Loopback geöffnet, und die privilegierten Lautstärkebefehle sind auf genau diese Seite begrenzt. Der Endpunkt wird beim Beenden geschlossen. Das Browserprofil ist vom normalen Browser getrennt. Puppeteers übliche Startargumente würden MediaRouter deaktivieren; daher verwenden wir bewusst eigene minimale Startargumente.
 

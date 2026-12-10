@@ -9,5 +9,5 @@ const directory = join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 's
 await mkdir(directory, { recursive:true });
 // Icon= takes a plain path (no Exec-style quoting/field codes), escaped only for literal backslashes.
 const icon = join(root, 'assets', 'icon.svg').replaceAll('\\', '\\\\');
-await writeFile(join(directory, 'raumcast.desktop'), `[Desktop Entry]\nType=Application\nName=Raumcast\nComment=Bildschirm im richtigen Raum teilen\nExec=${quote(join(root, 'runtime', 'node'))} ${quote(join(root, 'dist', 'main.js'))}\nIcon=${icon}\nStartupWMClass=Raumcast\nTerminal=false\nCategories=Education;\nStartupNotify=false\n`);
+await writeFile(join(directory, 'raumcast.desktop'), `[Desktop Entry]\nType=Application\nName=Raumcast\nComment=Bildschirm im richtigen Raum teilen\nExec=${quote(join(root, 'runtime', 'node'))} ${quote(join(root, 'dist', 'src', 'main.js'))}\nIcon=${icon}\nStartupWMClass=Raumcast\nTerminal=false\nCategories=Education;\nStartupNotify=false\n`);
 console.log('Raumcast im Startmenü installiert. Den entpackten Programmordner bitte behalten.');

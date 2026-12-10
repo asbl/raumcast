@@ -1,6 +1,6 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { loadSettings, type SettingsRecovery } from './recover-settings.js';
+import { loadSettings, type SettingsRecovery } from '../engine/recover-settings.js';
 
 export type ViewSettings = { favoritesOnly: boolean; prefix: string };
 export function validateViewSettings(value: unknown): ViewSettings {

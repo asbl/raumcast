@@ -10,7 +10,7 @@ if(process.argv.includes('--browser')) {
   const temp=await mkdtemp(join(tmpdir(),'raumcast-fixed-audit-'));
   process.env.RAUMCAST_DATA_DIR=temp;
   process.argv.push('--demo');
-  const {DemoTransport}=await import('../src/demo.js');
+  const {DemoTransport}=await import('../engine/demo.js');
   const original=DemoTransport.prototype.send;
   let first=true;
   DemoTransport.prototype.send=async function(method,params) {
@@ -29,7 +29,7 @@ if(process.argv.includes('--browser')) {
     assert.equal(app.initializationError,'');
     assert.equal(await app.page.$eval('#error',e=>(e as HTMLElement).hidden),true);
     console.log('A5/A6 behoben: dauerhaftes Profil und Wiederholung über die Oberfläche bestätigt.');
-    const {serveSystemAudio}=await import('../src/system-audio.js');
+    const {serveSystemAudio}=await import('../engine/system-audio.js');
     const ui=await serveSystemAudio('audit-no-capture',()=>{});
     const page=await app.browser.newPage();
     let level=0.25,reads=0;
